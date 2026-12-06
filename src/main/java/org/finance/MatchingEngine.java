@@ -38,7 +38,9 @@ public class MatchingEngine implements Runnable
                 {
                     final NewOrder newOrder = ( NewOrder ) command;
 
+                    eventSink.acceptQueueToOrderBookTimeCreateOrder( System.nanoTime() - newOrder.enqueueNanos() );
                     final List<Trade> matches = orderBook.addOrder( castNewOrderToOrder( newOrder ) );
+                    eventSink.acceptQueueToProcessedTimeCreateOrder( System.nanoTime() - newOrder.enqueueNanos() );
                     for ( final Trade match : matches )
                     {
                         eventSink.accept( match );
@@ -46,8 +48,11 @@ public class MatchingEngine implements Runnable
                 }
                 else if ( command.getClass().equals( Cancel.class ) )
                 {
+                    final Cancel cancelCommand = ( ( Cancel ) command );
+                    eventSink.acceptQueueToOrderBookTimeCancelOrder( System.nanoTime() - cancelCommand.enqueueNanos() );
                     final boolean cancelSuccessful =
-                            orderBook.cancel( String.valueOf( ( ( Cancel ) command ).orderId() ) );
+                            orderBook.cancel( String.valueOf( cancelCommand.orderId() ) );
+                    eventSink.acceptQueueToProcessedTimeCancelOrder( System.nanoTime() - cancelCommand.enqueueNanos() );
                     eventSink.accept( cancelSuccessful ? new CancelAccepted() : new CancelRejected() );
                 }
                 else if ( command.getClass().equals( Shutdown.class ) )
