@@ -1,0 +1,178 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_PROMETHEUS",
+      "label": "Prometheus",
+      "description": "Prometheus server scraping the matching-engine job",
+      "type": "datasource",
+      "pluginId": "prometheus",
+      "pluginName": "Prometheus"
+    }
+  ],
+  "__requires": [
+    { "type": "grafana", "id": "grafana", "name": "Grafana", "version": "9.0.0" },
+    { "type": "datasource", "id": "prometheus", "name": "Prometheus", "version": "1.0.0" }
+  ],
+  "title": "Matching Engine",
+  "description": "Throughput, latency, queue depth and JVM metrics for the matching-engine Prometheus job.",
+  "tags": ["matching-engine", "prometheus"],
+  "timezone": "browser",
+  "schemaVersion": 38,
+  "version": 1,
+  "refresh": "5s",
+  "time": { "from": "now-15m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Target availability",
+      "description": "1 means Prometheus successfully scraped the application; 0 means the target was down.",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "gridPos": { "x": 0, "y": 0, "w": 8, "h": 7 },
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "max": 1 }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "up{job=\"matching-engine\"}", "legendFormat": "{{instance}}", "editorMode": "code" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Queue depth",
+      "description": "Commands currently waiting in the queue, sampled at scrape time.",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "gridPos": { "x": 8, "y": 0, "w": 16, "h": 7 },
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0 }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "matching_engine_queue_depth{job=\"matching-engine\"}", "legendFormat": "{{instance}} queued", "editorMode": "code" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Command throughput",
+      "description": "Produced commands and processed create/cancel commands per second. Rates use a 5-second window for the default 1-second scrape interval.",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "gridPos": { "x": 0, "y": 7, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "ops", "min": 0 }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "rate(matching_engine_commands_produced_total{job=\"matching-engine\"}[5s])", "legendFormat": "{{instance}} produced", "editorMode": "code" },
+        { "refId": "B", "expr": "rate(matching_engine_command_duration_seconds_count{job=\"matching-engine\"}[5s])", "legendFormat": "{{instance}} processed {{command}}", "editorMode": "code" },
+        { "refId": "C", "expr": "sum by (instance) (rate(matching_engine_command_duration_seconds_count{job=\"matching-engine\"}[5s]))", "legendFormat": "{{instance}} processed total", "editorMode": "code" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Trades and cancellation outcomes",
+      "description": "Trades and accepted or rejected cancellations per second. A trade is an event, not a processed command.",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "gridPos": { "x": 12, "y": 7, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "ops", "min": 0 }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "rate(matching_engine_trades_total{job=\"matching-engine\"}[5s])", "legendFormat": "{{instance}} trades", "editorMode": "code" },
+        { "refId": "B", "expr": "rate(matching_engine_cancellations_total{job=\"matching-engine\"}[5s])", "legendFormat": "{{instance}} cancellations {{result}}", "editorMode": "code" }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Average queue wait",
+      "description": "Mean time from command timestamp until processing starts, calculated from timer sum and count rates over 5 seconds. Includes time spent enqueueing.",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "gridPos": { "x": 0, "y": 15, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "s", "min": 0 }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "rate(matching_engine_queue_wait_seconds_sum{job=\"matching-engine\"}[5s]) / (rate(matching_engine_queue_wait_seconds_count{job=\"matching-engine\"}[5s]) > 0)", "legendFormat": "{{instance}} {{command}}", "editorMode": "code" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Average end-to-end command latency",
+      "description": "Mean time from command timestamp until the order book operation completes, calculated from timer sum and count rates over 5 seconds. Includes enqueueing and queue wait.",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "gridPos": { "x": 12, "y": 15, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "s", "min": 0 }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "rate(matching_engine_command_duration_seconds_sum{job=\"matching-engine\"}[5s]) / (rate(matching_engine_command_duration_seconds_count{job=\"matching-engine\"}[5s]) > 0)", "legendFormat": "{{instance}} {{command}}", "editorMode": "code" }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Timer maximums",
+      "description": "Micrometer's rolling maximum for queue wait and end-to-end latency. These are not percentiles or exact maxima for the displayed interval.",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "gridPos": { "x": 0, "y": 23, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "s", "min": 0 }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "matching_engine_queue_wait_seconds_max{job=\"matching-engine\"}", "legendFormat": "{{instance}} queue {{command}}", "editorMode": "code" },
+        { "refId": "B", "expr": "matching_engine_command_duration_seconds_max{job=\"matching-engine\"}", "legendFormat": "{{instance}} end-to-end {{command}}", "editorMode": "code" }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "JVM memory by area",
+      "description": "Used and committed heap and non-heap memory, summed across memory pools.",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "gridPos": { "x": 12, "y": 23, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "bytes", "min": 0 }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "sum by (instance, area) (jvm_memory_used_bytes{job=\"matching-engine\"})", "legendFormat": "{{instance}} {{area}} used", "editorMode": "code" },
+        { "refId": "B", "expr": "sum by (instance, area) (jvm_memory_committed_bytes{job=\"matching-engine\"})", "legendFormat": "{{instance}} {{area}} committed", "editorMode": "code" }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "GC pause time",
+      "description": "GC pause seconds per second, summed across GC actions and causes. Higher values indicate more time spent paused.",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "gridPos": { "x": 0, "y": 31, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0 }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "sum by (instance) (rate(jvm_gc_pause_seconds_sum{job=\"matching-engine\"}[5s]))", "legendFormat": "{{instance}} pause fraction", "editorMode": "code" }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "GC allocation and promotion",
+      "description": "JVM-reported allocated and promoted bytes per second.",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "gridPos": { "x": 12, "y": 31, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "Bps", "min": 0 }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "rate(jvm_gc_memory_allocated_bytes_total{job=\"matching-engine\"}[5s])", "legendFormat": "{{instance}} allocated", "editorMode": "code" },
+        { "refId": "B", "expr": "rate(jvm_gc_memory_promoted_bytes_total{job=\"matching-engine\"}[5s])", "legendFormat": "{{instance}} promoted", "editorMode": "code" }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "JVM threads",
+      "description": "Live, daemon and peak threads. Peak is the JVM's peak since startup or reset, not the current thread count.",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "gridPos": { "x": 0, "y": 39, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0 }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "jvm_threads_live_threads{job=\"matching-engine\"}", "legendFormat": "{{instance}} live", "editorMode": "code" },
+        { "refId": "B", "expr": "jvm_threads_daemon_threads{job=\"matching-engine\"}", "legendFormat": "{{instance}} daemon", "editorMode": "code" },
+        { "refId": "C", "expr": "jvm_threads_peak_threads{job=\"matching-engine\"}", "legendFormat": "{{instance}} peak", "editorMode": "code" }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Loaded JVM classes",
+      "description": "Current number of loaded classes.",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "gridPos": { "x": 12, "y": 39, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0 }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "jvm_classes_loaded_classes{job=\"matching-engine\"}", "legendFormat": "{{instance}} loaded classes", "editorMode": "code" }
+      ]
+    }
+  ]
+}
